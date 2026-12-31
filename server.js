@@ -3,6 +3,38 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
+// Firebase Admin
+const {
+    initializeApp,
+    cert,
+    getApps
+} = require("firebase-admin/app");
+
+const { getAuth } = require("firebase-admin/auth");
+
+let firebaseAdminAuth = null;
+
+try {
+    const serviceAccount = JSON.parse(
+        process.env.FIREBASE_SERVICE_ACCOUNT
+    );
+
+    if (!getApps().length) {
+        initializeApp({
+            credential: cert(serviceAccount)
+        });
+    }
+
+    firebaseAdminAuth = getAuth();
+
+    console.log("Firebase Admin conectado!");
+} catch (erro) {
+    console.error(
+        "Firebase Admin não configurado:",
+        erro.message
+    );
+}
+
 // Limites do chat
 const LIMITE_MENSAGENS = 10;
 const JANELA_TEMPO = 10 * 60 * 1000;
@@ -15,11 +47,14 @@ const MAX_PROMPT_IMAGEM = 2048;
 const usuarios = new Map();
 const geracoes = new Map();
 
-function verificarLimite(mapa, ip, limite) {
+function verificarLimite(mapa, identificador, limite) {
     const agora = Date.now();
-    let usuario = mapa.get(ip);
+    let usuario = mapa.get(identificador);
 
-    if (!usuario || agora - usuario.inicio >= JANELA_TEMPO) {
+    if (
+        !usuario ||
+        agora - usuario.inicio >= JANELA_TEMPO
+    ) {
         usuario = {
             inicio: agora,
             quantidade: 0
@@ -27,12 +62,13 @@ function verificarLimite(mapa, ip, limite) {
     }
 
     if (usuario.quantidade >= limite) {
-        mapa.set(ip, usuario);
+        mapa.set(identificador, usuario);
         return false;
     }
 
     usuario.quantidade++;
-    mapa.set(ip, usuario);
+    mapa.set(identificador, usuario);
+
     return true;
 }
 
@@ -41,9 +77,11 @@ setInterval(() => {
     const agora = Date.now();
 
     for (const mapa of [usuarios, geracoes]) {
-        for (const [ip, usuario] of mapa) {
-            if (agora - usuario.inicio >= JANELA_TEMPO) {
-                mapa.delete(ip);
+        for (const [identificador, usuario] of mapa) {
+            if (
+                agora - usuario.inicio >= JANELA_TEMPO
+            ) {
+                mapa.delete(identificador);
             }
         }
     }
@@ -51,8 +89,14 @@ setInterval(() => {
 
 const servidor = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader(
+        "Access-Control-Allow-Methods",
+        "GET, POST, OPTIONS"
+    );
+    res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization"
+    );
 
     function responder(status, dados) {
         if (res.writableEnded) return;
@@ -73,7 +117,13 @@ const servidor = http.createServer((req, res) => {
     if (req.method === "POST" && req.url === "/chat") {
         const ip = req.socket.remoteAddress || "desconhecido";
 
-        if (!verificarLimite(usuarios, ip, LIMITE_MENSAGENS)) {
+        if (
+            !verificarLimite(
+                usuarios,
+                ip,
+                LIMITE_MENSAGENS
+            )
+        ) {
             return responder(429, {
                 erro: "Você atingiu o limite de mensagens. Tente novamente em alguns minutos."
             });
@@ -87,9 +137,11 @@ const servidor = http.createServer((req, res) => {
 
             if (Buffer.byteLength(corpo, "utf8") > 10000) {
                 tamanhoExcedido = true;
+
                 responder(413, {
                     erro: "Mensagem muito grande."
                 });
+
                 req.destroy();
             }
         });
@@ -118,7 +170,9 @@ const servidor = http.createServer((req, res) => {
                 const apiKey = process.env.GROQ_API_KEY;
 
                 if (!apiKey) {
-                    throw new Error("Chave da Groq não configurada.");
+                    throw new Error(
+                        "Chave da Groq não configurada."
+                    );
                 }
 
                 const respostaIA = await fetch(
@@ -170,15 +224,10 @@ const servidor = http.createServer((req, res) => {
     }
 
     // GERAÇÃO DE IMAGENS COM CLOUDFLARE
-    if (req.method === "POST" && req.url === "/gerar-imagem") {
-        const ip = req.socket.remoteAddress || "desconhecido";
-
-        if (!verificarLimite(geracoes, ip, LIMITE_IMAGENS)) {
-            return responder(429, {
-                erro: "Limite de imagens atingido. Tente novamente em alguns minutos."
-            });
-        }
-
+    if (
+        req.method === "POST" &&
+        req.url === "/gerar-imagem"
+    ) {
         let corpo = "";
         let tamanhoExcedido = false;
 
@@ -187,9 +236,11 @@ const servidor = http.createServer((req, res) => {
 
             if (Buffer.byteLength(corpo, "utf8") > 5000) {
                 tamanhoExcedido = true;
+
                 responder(413, {
                     erro: "Pedido muito grande."
                 });
+
                 req.destroy();
             }
         });
@@ -198,6 +249,52 @@ const servidor = http.createServer((req, res) => {
             if (tamanhoExcedido || res.writableEnded) return;
 
             try {
+                // Verifica se Firebase Admin está configurado
+                if (!firebaseAdminAuth) {
+                    return responder(503, {
+                        erro: "Autenticação não configurada no servidor."
+                    });
+                }
+
+                // Obtém o token enviado pelo usuário
+                const authorization =
+                    req.headers.authorization || "";
+
+                const token = authorization.startsWith("Bearer ")
+                    ? authorization.slice(7)
+                    : "";
+
+                if (!token) {
+                    return responder(401, {
+                        erro: "Faça login para gerar imagens."
+                    });
+                }
+
+                // Verifica o token do Firebase
+                let usuarioAutenticado;
+
+                try {
+                    usuarioAutenticado =
+                        await firebaseAdminAuth.verifyIdToken(token);
+                } catch (erro) {
+                    return responder(401, {
+                        erro: "Sua sessão é inválida. Entre novamente."
+                    });
+                }
+
+                // Limite por usuário autenticado
+                if (
+                    !verificarLimite(
+                        geracoes,
+                        usuarioAutenticado.uid,
+                        LIMITE_IMAGENS
+                    )
+                ) {
+                    return responder(429, {
+                        erro: "Limite de imagens atingido. Tente novamente em alguns minutos."
+                    });
+                }
+
                 const dados = JSON.parse(corpo);
 
                 if (
@@ -217,14 +314,20 @@ const servidor = http.createServer((req, res) => {
                     });
                 }
 
-                const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-                const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+                const accountId =
+                    process.env.CLOUDFLARE_ACCOUNT_ID;
+
+                const apiToken =
+                    process.env.CLOUDFLARE_API_TOKEN;
 
                 if (!accountId || !apiToken) {
-                    throw new Error("Credenciais da Cloudflare não configuradas.");
+                    throw new Error(
+                        "Credenciais da Cloudflare não configuradas."
+                    );
                 }
 
-                const modelo = "@cf/black-forest-labs/flux-1-schnell";
+                const modelo =
+                    "@cf/black-forest-labs/flux-1-schnell";
 
                 const respostaCloudflare = await fetch(
                     `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${modelo}`,
@@ -240,34 +343,51 @@ const servidor = http.createServer((req, res) => {
                     }
                 );
 
-                const tipo = respostaCloudflare.headers.get("content-type") || "";
+                const tipo =
+                    respostaCloudflare.headers.get("content-type") || "";
 
                 let imagemBase64;
 
                 if (tipo.includes("application/json")) {
-                    const resultado = await respostaCloudflare.json();
+                    const resultado =
+                        await respostaCloudflare.json();
 
-                    if (!respostaCloudflare.ok || resultado.success === false) {
-                        console.error("Erro Cloudflare:", resultado.errors);
-                        throw new Error("A Cloudflare não conseguiu gerar a imagem.");
+                    if (
+                        !respostaCloudflare.ok ||
+                        resultado.success === false
+                    ) {
+                        console.error(
+                            "Erro Cloudflare:",
+                            resultado.errors
+                        );
+
+                        throw new Error(
+                            "A Cloudflare não conseguiu gerar a imagem."
+                        );
                     }
 
                     imagemBase64 = resultado.result?.image;
+
                 } else if (respostaCloudflare.ok) {
                     const buffer = Buffer.from(
                         await respostaCloudflare.arrayBuffer()
                     );
 
                     imagemBase64 = buffer.toString("base64");
+
                 } else {
-                    throw new Error("Erro na API da Cloudflare.");
+                    throw new Error(
+                        "Erro na API da Cloudflare."
+                    );
                 }
 
                 if (
                     typeof imagemBase64 !== "string" ||
                     !imagemBase64.length
                 ) {
-                    throw new Error("A Cloudflare não retornou uma imagem válida.");
+                    throw new Error(
+                        "A Cloudflare não retornou uma imagem válida."
+                    );
                 }
 
                 responder(200, {
@@ -275,7 +395,10 @@ const servidor = http.createServer((req, res) => {
                 });
 
             } catch (erro) {
-                console.error("Erro na geração:", erro.message);
+                console.error(
+                    "Erro na geração:",
+                    erro.message
+                );
 
                 responder(500, {
                     erro: "Não foi possível gerar a imagem. Tente novamente."
@@ -312,7 +435,8 @@ const servidor = http.createServer((req, res) => {
                 js: "application/javascript; charset=utf-8"
             };
 
-            const extensao = path.extname(arquivo).slice(1);
+            const extensao =
+                path.extname(arquivo).slice(1);
 
             res.writeHead(200, {
                 "Content-Type": tipos[extensao]
@@ -331,3 +455,4 @@ const servidor = http.createServer((req, res) => {
 servidor.listen(process.env.PORT || 3000, () => {
     console.log("Servidor da Ciscus IA iniciado!");
 });
+   
