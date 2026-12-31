@@ -18,7 +18,7 @@ import {
     onSnapshot
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
-// Elementos da página
+// Elementos
 const entrada = document.getElementById("entrada");
 const enviar = document.getElementById("enviar");
 const mensagens = document.getElementById("mensagens");
@@ -48,17 +48,32 @@ let usuarioAtual = null;
 let cancelarSincronizacao = null;
 let carregandoNuvem = false;
 
+// Controle visual das telas
+function mostrarLogin() {
+    areaAutenticacao.hidden = false;
+    chat.hidden = true;
+
+    areaAutenticacao.style.display = "block";
+    chat.style.display = "none";
+}
+
+function mostrarChat() {
+    areaAutenticacao.hidden = true;
+    chat.hidden = false;
+
+    areaAutenticacao.style.display = "none";
+    chat.style.display = "block";
+}
+
 // Histórico local
 function carregarHistorico() {
     try {
-        conversas = JSON.parse(
+        const dados = JSON.parse(
             localStorage.getItem(CHAVE_HISTORICO)
-        ) || [];
+        );
 
-        if (!Array.isArray(conversas)) {
-            conversas = [];
-        }
-    } catch (erro) {
+        conversas = Array.isArray(dados) ? dados : [];
+    } catch {
         conversas = [];
     }
 }
@@ -67,14 +82,10 @@ function salvarHistorico() {
     conversas.sort((a, b) => b.data - a.data);
     conversas = conversas.slice(0, MAX_CONVERSAS);
 
-    try {
-        localStorage.setItem(
-            CHAVE_HISTORICO,
-            JSON.stringify(conversas)
-        );
-    } catch (erro) {
-        console.error("Erro no histórico local:", erro);
-    }
+    localStorage.setItem(
+        CHAVE_HISTORICO,
+        JSON.stringify(conversas)
+    );
 
     if (usuarioAtual && conversaAtual && !carregandoNuvem) {
         salvarConversaNaNuvem(conversaAtual);
@@ -83,7 +94,7 @@ function salvarHistorico() {
     renderizarHistorico();
 }
 
-// Salvar conversa no Firestore
+// Firebase: salvar
 async function salvarConversaNaNuvem(conversa) {
     if (!usuarioAtual || !conversa) return;
 
@@ -97,15 +108,14 @@ async function salvarConversaNaNuvem(conversa) {
         );
 
         await setDoc(referencia, conversa);
-
     } catch (erro) {
-        console.error("Erro ao salvar na nuvem:", erro);
+        console.error("Erro ao salvar:", erro);
         mensagemAuth.textContent =
-            "Não foi possível sincronizar uma conversa.";
+            "Erro ao sincronizar a conversa.";
     }
 }
 
-// Carregar histórico da nuvem
+// Firebase: carregar
 async function carregarConversasDaNuvem(usuario) {
     carregandoNuvem = true;
 
@@ -119,7 +129,6 @@ async function carregarConversasDaNuvem(usuario) {
 
         let resultado = await getDocs(referencia);
 
-        // Importar histórico antigo se a nuvem estiver vazia
         if (resultado.empty && conversas.length > 0) {
             for (const conversa of conversas) {
                 await setDoc(
@@ -141,9 +150,9 @@ async function carregarConversasDaNuvem(usuario) {
         );
 
     } catch (erro) {
-        console.error("Erro ao carregar histórico:", erro);
+        console.error("Erro ao carregar:", erro);
         mensagemAuth.textContent =
-            "Erro ao carregar o histórico da nuvem.";
+            "Erro ao carregar o histórico.";
 
     } finally {
         carregandoNuvem = false;
@@ -152,7 +161,7 @@ async function carregarConversasDaNuvem(usuario) {
     renderizarHistorico();
 }
 
-// Sincronização entre dispositivos
+// Sincronização
 function iniciarSincronizacao(usuario) {
     if (cancelarSincronizacao) {
         cancelarSincronizacao();
@@ -168,9 +177,7 @@ function iniciarSincronizacao(usuario) {
     cancelarSincronizacao = onSnapshot(
         referencia,
         resultado => {
-            conversas = resultado.docs.map(
-                item => item.data()
-            );
+            conversas = resultado.docs.map(item => item.data());
 
             conversas.sort((a, b) => b.data - a.data);
 
@@ -189,23 +196,19 @@ function iniciarSincronizacao(usuario) {
                     renderizarMensagens();
                 } else {
                     conversaAtual = null;
+                    mensagens.innerHTML = "";
                 }
             }
 
             renderizarHistorico();
         },
-        erro => {
-            console.error("Erro na sincronização:", erro);
-        }
+        erro => console.error("Erro na sincronização:", erro)
     );
 }
 
 // Mensagens
 function adicionarMensagem(texto, tipo) {
-    const mensagem = {
-        texto: texto,
-        tipo: tipo
-    };
+    const mensagem = { texto, tipo };
 
     const elemento = document.createElement("div");
     elemento.className = "mensagem " + tipo;
@@ -225,7 +228,6 @@ function adicionarMensagem(texto, tipo) {
         }
 
         conversaAtual.data = Date.now();
-
         salvarHistorico();
     }
 }
@@ -255,7 +257,6 @@ function criarConversa() {
     };
 
     conversas.unshift(conversaAtual);
-
     mensagens.innerHTML = "";
 
     adicionarMensagem(
@@ -269,21 +270,15 @@ function criarConversa() {
 
 function abrirConversa(id) {
     const conversa = conversas.find(c => c.id === id);
-
     if (!conversa) return;
 
     conversaAtual = conversa;
     renderizarMensagens();
-
     historico.hidden = true;
 }
 
 async function excluirConversa(id) {
-    if (!confirm("Tem certeza que deseja excluir esta conversa?")) {
-        return;
-    }
-
-    conversas = conversas.filter(c => c.id !== id);
+    if (!confirm("Deseja excluir esta conversa?")) return;
 
     try {
         if (usuarioAtual) {
@@ -297,24 +292,24 @@ async function excluirConversa(id) {
                 )
             );
         }
+
+        conversas = conversas.filter(c => c.id !== id);
+
+        if (conversaAtual?.id === id) {
+            conversaAtual = null;
+            mensagens.innerHTML = "";
+            criarConversa();
+        } else {
+            salvarHistorico();
+        }
+
     } catch (erro) {
-        console.error("Erro ao excluir na nuvem:", erro);
-        alert("Não foi possível excluir a conversa na nuvem.");
-        return;
+        console.error(erro);
+        alert("Não foi possível excluir a conversa.");
     }
-
-    if (conversaAtual && conversaAtual.id === id) {
-        conversaAtual = null;
-        mensagens.innerHTML = "";
-        salvarHistorico();
-        criarConversa();
-        return;
-    }
-
-    salvarHistorico();
 }
 
-// Lista do histórico
+// Histórico visual
 function renderizarHistorico() {
     listaHistorico.innerHTML = "";
 
@@ -330,43 +325,32 @@ function renderizarHistorico() {
         const botaoAbrir = document.createElement("button");
         botaoAbrir.textContent = conversa.titulo;
         botaoAbrir.className = "itemHistorico";
-
-        botaoAbrir.addEventListener("click", () => {
-            abrirConversa(conversa.id);
-        });
+        botaoAbrir.onclick = () => abrirConversa(conversa.id);
 
         const botaoExcluir = document.createElement("button");
         botaoExcluir.textContent = "🗑️";
         botaoExcluir.className = "botaoExcluir";
-        botaoExcluir.title = "Excluir conversa";
+        botaoExcluir.onclick = () => excluirConversa(conversa.id);
 
-        botaoExcluir.addEventListener("click", () => {
-            excluirConversa(conversa.id);
-        });
-
-        linha.appendChild(botaoAbrir);
-        linha.appendChild(botaoExcluir);
-
+        linha.append(botaoAbrir, botaoExcluir);
         listaHistorico.appendChild(linha);
     });
 }
 
-// Comunicação com a IA
+// Comunicação com a Groq
 async function responder(texto) {
     const resposta = await fetch("/chat", {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
-        body: JSON.stringify({
-            mensagem: texto
-        })
+        body: JSON.stringify({ mensagem: texto })
     });
 
     const dados = await resposta.json();
 
     if (!resposta.ok) {
-        throw new Error(dados.erro || "Erro no servidor");
+        throw new Error(dados.erro || "Erro no servidor.");
     }
 
     return dados.resposta;
@@ -385,37 +369,19 @@ async function enviarMensagem() {
     try {
         const resposta = await responder(texto);
         adicionarMensagem(resposta, "ia");
-
     } catch (erro) {
         console.error(erro);
-
         adicionarMensagem(
-            erro.message || "Não consegui conectar à Ciscus IA.",
+            erro.message || "Erro ao conectar à Ciscus IA.",
             "ia"
         );
-
     } finally {
         enviar.disabled = false;
         entrada.focus();
     }
 }
 
-// Cadastro e login
-entrar.addEventListener("click", async () => {
-    mensagemAuth.textContent = "";
-
-    try {
-        await signInWithEmailAndPassword(
-            auth,
-            email.value.trim(),
-            senha.value
-        );
-    } catch (erro) {
-        mensagemAuth.textContent =
-            "Não foi possível entrar. Confira os dados.";
-    }
-});
-
+// Cadastro
 cadastrar.addEventListener("click", async () => {
     mensagemAuth.textContent = "";
 
@@ -426,12 +392,30 @@ cadastrar.addEventListener("click", async () => {
             senha.value
         );
     } catch (erro) {
+        console.error(erro);
         mensagemAuth.textContent =
             "Não foi possível criar a conta. Confira os dados.";
     }
 });
 
-// Login com Google
+// Login
+entrar.addEventListener("click", async () => {
+    mensagemAuth.textContent = "";
+
+    try {
+        await signInWithEmailAndPassword(
+            auth,
+            email.value.trim(),
+            senha.value
+        );
+    } catch (erro) {
+        console.error(erro);
+        mensagemAuth.textContent =
+            "Não foi possível entrar. Confira os dados.";
+    }
+});
+
+// Login Google
 entrarGoogle.addEventListener("click", async () => {
     mensagemAuth.textContent = "";
 
@@ -449,7 +433,7 @@ sair.addEventListener("click", async () => {
     await signOut(auth);
 });
 
-// Estado da autenticação
+// Estado do login
 onAuthStateChanged(auth, async usuario => {
     usuarioAtual = usuario;
 
@@ -459,14 +443,15 @@ onAuthStateChanged(auth, async usuario => {
     }
 
     if (!usuario) {
-        areaAutenticacao.hidden = false;
-        chat.hidden = true;
+        mostrarLogin();
         conversaAtual = null;
+        conversas = [];
+        mensagens.innerHTML = "";
+        listaHistorico.innerHTML = "";
         return;
     }
 
-    areaAutenticacao.hidden = true;
-    chat.hidden = false;
+    mostrarChat();
     mensagemAuth.textContent = "";
 
     await carregarConversasDaNuvem(usuario);
@@ -480,13 +465,11 @@ onAuthStateChanged(auth, async usuario => {
     iniciarSincronizacao(usuario);
 });
 
-// Eventos do chat
+// Eventos
 enviar.addEventListener("click", enviarMensagem);
 
 entrada.addEventListener("keydown", event => {
-    if (event.key === "Enter") {
-        enviarMensagem();
-    }
+    if (event.key === "Enter") enviarMensagem();
 });
 
 novaConversa.addEventListener("click", criarConversa);
@@ -496,5 +479,6 @@ abrirHistorico.addEventListener("click", () => {
     renderizarHistorico();
 });
 
-// Iniciar
+// Inicialização
+mostrarLogin();
 carregarHistorico();
