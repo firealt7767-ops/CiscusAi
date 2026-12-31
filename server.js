@@ -3,10 +3,57 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
+// Limites de utilização
+const LIMITE_MENSAGENS = 10;
+const JANELA_TEMPO = 10 * 60 * 1000;
+const TAMANHO_MAXIMO = 5000;
+
+// Controle temporário de uso por IP
+const usuarios = new Map();
+
+function verificarLimite(ip) {
+    const agora = Date.now();
+    let usuario = usuarios.get(ip);
+
+    if (!usuario || agora - usuario.inicio >= JANELA_TEMPO) {
+        usuario = {
+            inicio: agora,
+            mensagens: 0
+        };
+    }
+
+    if (usuario.mensagens >= LIMITE_MENSAGENS) {
+        usuarios.set(ip, usuario);
+        return false;
+    }
+
+    usuario.mensagens++;
+    usuarios.set(ip, usuario);
+    return true;
+}
+
+// Limpa registros antigos
+setInterval(() => {
+    const agora = Date.now();
+
+    for (const [ip, usuario] of usuarios) {
+        if (agora - usuario.inicio >= JANELA_TEMPO) {
+            usuarios.delete(ip);
+        }
+    }
+}, 5 * 60 * 1000);
+
 const servidor = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+    function responder(status, dados) {
+        res.writeHead(status, {
+            "Content-Type": "application/json; charset=utf-8"
+        });
+        res.end(JSON.stringify(dados));
+    }
 
     if (req.method === "OPTIONS") {
         res.writeHead(204);
@@ -14,15 +61,50 @@ const servidor = http.createServer((req, res) => {
     }
 
     if (req.method === "POST" && req.url === "/chat") {
+        const ip = req.socket.remoteAddress || "desconhecido";
+
+        if (!verificarLimite(ip)) {
+            return responder(429, {
+                erro: "Você atingiu o limite de mensagens. Tente novamente em alguns minutos."
+            });
+        }
+
         let corpo = "";
+        let tamanhoExcedido = false;
 
         req.on("data", parte => {
             corpo += parte;
+
+            if (Buffer.byteLength(corpo, "utf8") > 10000) {
+                tamanhoExcedido = true;
+                responder(413, {
+                    erro: "Mensagem muito grande."
+                });
+                req.destroy();
+            }
         });
 
         req.on("end", async () => {
+            if (tamanhoExcedido || res.writableEnded) return;
+
             try {
                 const dados = JSON.parse(corpo);
+
+                if (
+                    typeof dados.mensagem !== "string" ||
+                    !dados.mensagem.trim()
+                ) {
+                    return responder(400, {
+                        erro: "Digite uma mensagem válida."
+                    });
+                }
+
+                if (dados.mensagem.length > TAMANHO_MAXIMO) {
+                    return responder(400, {
+                        erro: "Sua mensagem ultrapassou o limite de 5.000 caracteres."
+                    });
+                }
+
                 const apiKey = process.env.GROQ_API_KEY;
 
                 if (!apiKey) {
@@ -61,25 +143,17 @@ const servidor = http.createServer((req, res) => {
                     throw new Error("Erro ao consultar a Groq.");
                 }
 
-                res.writeHead(200, {
-                    "Content-Type": "application/json"
-                });
-
-                res.end(JSON.stringify({
+                responder(200, {
                     resposta: resultado.choices[0].message.content
-                }));
+                });
 
             } catch (erro) {
                 console.error("Erro:", erro.message);
 
-                if (!res.headersSent) {
-                    res.writeHead(500, {
-                        "Content-Type": "application/json"
-                    });
-
-                    res.end(JSON.stringify({
+                if (!res.writableEnded) {
+                    responder(500, {
                         erro: "Não foi possível gerar uma resposta."
-                    }));
+                    });
                 }
             }
         });
