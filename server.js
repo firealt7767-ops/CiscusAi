@@ -3,32 +3,36 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-// Limites de utilização
+// Limites do chat
 const LIMITE_MENSAGENS = 10;
 const JANELA_TEMPO = 10 * 60 * 1000;
 const TAMANHO_MAXIMO = 5000;
 
-// Controle temporário de uso por IP
-const usuarios = new Map();
+// Limites de geração de imagens
+const LIMITE_IMAGENS = 2;
+const MAX_PROMPT_IMAGEM = 2048;
 
-function verificarLimite(ip) {
+const usuarios = new Map();
+const geracoes = new Map();
+
+function verificarLimite(mapa, ip, limite) {
     const agora = Date.now();
-    let usuario = usuarios.get(ip);
+    let usuario = mapa.get(ip);
 
     if (!usuario || agora - usuario.inicio >= JANELA_TEMPO) {
         usuario = {
             inicio: agora,
-            mensagens: 0
+            quantidade: 0
         };
     }
 
-    if (usuario.mensagens >= LIMITE_MENSAGENS) {
-        usuarios.set(ip, usuario);
+    if (usuario.quantidade >= limite) {
+        mapa.set(ip, usuario);
         return false;
     }
 
-    usuario.mensagens++;
-    usuarios.set(ip, usuario);
+    usuario.quantidade++;
+    mapa.set(ip, usuario);
     return true;
 }
 
@@ -36,9 +40,11 @@ function verificarLimite(ip) {
 setInterval(() => {
     const agora = Date.now();
 
-    for (const [ip, usuario] of usuarios) {
-        if (agora - usuario.inicio >= JANELA_TEMPO) {
-            usuarios.delete(ip);
+    for (const mapa of [usuarios, geracoes]) {
+        for (const [ip, usuario] of mapa) {
+            if (agora - usuario.inicio >= JANELA_TEMPO) {
+                mapa.delete(ip);
+            }
         }
     }
 }, 5 * 60 * 1000);
@@ -49,9 +55,12 @@ const servidor = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
     function responder(status, dados) {
+        if (res.writableEnded) return;
+
         res.writeHead(status, {
             "Content-Type": "application/json; charset=utf-8"
         });
+
         res.end(JSON.stringify(dados));
     }
 
@@ -60,10 +69,11 @@ const servidor = http.createServer((req, res) => {
         return res.end();
     }
 
+    // CHAT COM GROQ
     if (req.method === "POST" && req.url === "/chat") {
         const ip = req.socket.remoteAddress || "desconhecido";
 
-        if (!verificarLimite(ip)) {
+        if (!verificarLimite(usuarios, ip, LIMITE_MENSAGENS)) {
             return responder(429, {
                 erro: "Você atingiu o limite de mensagens. Tente novamente em alguns minutos."
             });
@@ -148,19 +158,135 @@ const servidor = http.createServer((req, res) => {
                 });
 
             } catch (erro) {
-                console.error("Erro:", erro.message);
+                console.error("Erro no chat:", erro.message);
 
-                if (!res.writableEnded) {
-                    responder(500, {
-                        erro: "Não foi possível gerar uma resposta."
-                    });
-                }
+                responder(500, {
+                    erro: "Não foi possível gerar uma resposta."
+                });
             }
         });
 
         return;
     }
 
+    // GERAÇÃO DE IMAGENS COM CLOUDFLARE
+    if (req.method === "POST" && req.url === "/gerar-imagem") {
+        const ip = req.socket.remoteAddress || "desconhecido";
+
+        if (!verificarLimite(geracoes, ip, LIMITE_IMAGENS)) {
+            return responder(429, {
+                erro: "Limite de imagens atingido. Tente novamente em alguns minutos."
+            });
+        }
+
+        let corpo = "";
+        let tamanhoExcedido = false;
+
+        req.on("data", parte => {
+            corpo += parte;
+
+            if (Buffer.byteLength(corpo, "utf8") > 5000) {
+                tamanhoExcedido = true;
+                responder(413, {
+                    erro: "Pedido muito grande."
+                });
+                req.destroy();
+            }
+        });
+
+        req.on("end", async () => {
+            if (tamanhoExcedido || res.writableEnded) return;
+
+            try {
+                const dados = JSON.parse(corpo);
+
+                if (
+                    typeof dados.prompt !== "string" ||
+                    !dados.prompt.trim()
+                ) {
+                    return responder(400, {
+                        erro: "Digite uma descrição para a imagem."
+                    });
+                }
+
+                const prompt = dados.prompt.trim();
+
+                if (prompt.length > MAX_PROMPT_IMAGEM) {
+                    return responder(400, {
+                        erro: "A descrição ultrapassou 2.048 caracteres."
+                    });
+                }
+
+                const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+                const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+
+                if (!accountId || !apiToken) {
+                    throw new Error("Credenciais da Cloudflare não configuradas.");
+                }
+
+                const modelo = "@cf/black-forest-labs/flux-1-schnell";
+
+                const respostaCloudflare = await fetch(
+                    `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${modelo}`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Authorization": `Bearer ${apiToken}`,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            prompt: prompt
+                        })
+                    }
+                );
+
+                const tipo = respostaCloudflare.headers.get("content-type") || "";
+
+                let imagemBase64;
+
+                if (tipo.includes("application/json")) {
+                    const resultado = await respostaCloudflare.json();
+
+                    if (!respostaCloudflare.ok || resultado.success === false) {
+                        console.error("Erro Cloudflare:", resultado.errors);
+                        throw new Error("A Cloudflare não conseguiu gerar a imagem.");
+                    }
+
+                    imagemBase64 = resultado.result?.image;
+                } else if (respostaCloudflare.ok) {
+                    const buffer = Buffer.from(
+                        await respostaCloudflare.arrayBuffer()
+                    );
+
+                    imagemBase64 = buffer.toString("base64");
+                } else {
+                    throw new Error("Erro na API da Cloudflare.");
+                }
+
+                if (
+                    typeof imagemBase64 !== "string" ||
+                    !imagemBase64.length
+                ) {
+                    throw new Error("A Cloudflare não retornou uma imagem válida.");
+                }
+
+                responder(200, {
+                    imagem: `data:image/jpeg;base64,${imagemBase64}`
+                });
+
+            } catch (erro) {
+                console.error("Erro na geração:", erro.message);
+
+                responder(500, {
+                    erro: "Não foi possível gerar a imagem. Tente novamente."
+                });
+            }
+        });
+
+        return;
+    }
+
+    // ARQUIVOS DO SITE
     const arquivos = {
         "/": "index.html",
         "/index.html": "index.html",
@@ -181,9 +307,9 @@ const servidor = http.createServer((req, res) => {
             }
 
             const tipos = {
-                "html": "text/html; charset=utf-8",
-                "css": "text/css; charset=utf-8",
-                "js": "application/javascript; charset=utf-8"
+                html: "text/html; charset=utf-8",
+                css: "text/css; charset=utf-8",
+                js: "application/javascript; charset=utf-8"
             };
 
             const extensao = path.extname(arquivo).slice(1);
