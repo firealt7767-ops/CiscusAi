@@ -9,43 +9,60 @@
 </head>
 <body>
 
-    <header>
-        <h1>CISCUS AI</h1>
-        <p>O futuro começa aqui.</p>
-        <p>Créditos e agradecimentos ao ChatGPT pela ajuda no desenvolvimento.</p>
-    </header>
+<header>
+    <h1>CISCUS AI</h1>
+    <p>O futuro começa aqui.</p>
+    <p>Créditos e agradecimentos ao ChatGPT pela ajuda no desenvolvimento.</p>
+</header>
 
-    <main>
-        <section id="chat">
+<main>
 
-            <div class="controles">
-                <button id="novaConversa">+ Nova conversa</button>
-                <button id="abrirHistorico">Histórico</button>
+    <section id="areaAutenticacao">
+        <h2>Entrar na Ciscus IA</h2>
+
+        <input type="email" id="email" placeholder="Seu e-mail">
+        <input type="password" id="senha" placeholder="Sua senha">
+
+        <button id="entrar">Entrar</button>
+        <button id="cadastrar">Criar conta</button>
+        <button id="entrarGoogle">Entrar com Google</button>
+
+        <p id="mensagemAuth"></p>
+    </section>
+
+    <section id="chat" hidden>
+
+        <div class="controles">
+            <button id="novaConversa">+ Nova conversa</button>
+            <button id="abrirHistorico">Histórico</button>
+            <button id="sair">Sair</button>
+        </div>
+
+        <div id="historico" hidden>
+            <h3>Conversas anteriores</h3>
+            <div id="listaHistorico"></div>
+        </div>
+
+        <div id="mensagens">
+            <div class="mensagem ia">
+                Olá! Eu sou a Ciscus IA. Como posso ajudar?
             </div>
+        </div>
 
-            <div id="historico" hidden>
-                <h3>Conversas anteriores</h3>
-                <div id="listaHistorico"></div>
-            </div>
+        <div class="entrada">
+            <input
+                type="text"
+                id="entrada"
+                placeholder="Converse com a Ciscus..."
+            >
+            <button id="enviar">Enviar</button>
+        </div>
 
-            <div id="mensagens">
-                <div class="mensagem ia">
-                    Olá! Eu sou a Ciscus IA. Como posso ajudar?
-                </div>
-            </div>
+    </section>
 
-            <div class="entrada">
-                <input
-                    type="text"
-                    id="entrada"
-                    placeholder="Converse com a Ciscus..."
-                >
-                <button id="enviar">Enviar</button>
-            </div>
+</main>
 
-        </section>
-    </main>
+<script type="module" src="script.js"></script>
 
-    <script src="script.js"></script>
 </body>
 </html>
