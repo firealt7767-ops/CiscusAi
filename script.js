@@ -1,3 +1,4 @@
+
 const entrada = document.getElementById("entrada");
 const enviar = document.getElementById("enviar");
 const mensagens = document.getElementById("mensagens");
@@ -12,44 +13,46 @@ function adicionarMensagem(texto, tipo) {
 
 async function responder(texto) {
     try {
-        const resposta = await fetch(
-            "URL_DO_SEU_SERVIDOR/chat",
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    mensagem: texto
-                })
-            }
-        );
-
-        if (!resposta.ok) {
-            throw new Error("Erro no servidor");
-        }
+        const resposta = await fetch("/chat", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                mensagem: texto
+            })
+        });
 
         const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            throw new Error(dados.erro || "Erro no servidor");
+        }
+
         return dados.resposta;
 
     } catch (erro) {
-        return "Não consegui conectar ao servidor. Tente novamente.";
+        console.error(erro);
+        return "Não consegui conectar à Ciscus IA. Tente novamente.";
     }
 }
 
 async function enviarMensagem() {
     const texto = entrada.value.trim();
 
-    if (!texto) return;
+    if (!texto || enviar.disabled) return;
 
     adicionarMensagem(texto, "usuario");
     entrada.value = "";
     enviar.disabled = true;
 
-    const resposta = await responder(texto);
-    adicionarMensagem(resposta, "ia");
-
-    enviar.disabled = false;
+    try {
+        const resposta = await responder(texto);
+        adicionarMensagem(resposta, "ia");
+    } finally {
+        enviar.disabled = false;
+        entrada.focus();
+    }
 }
 
 enviar.addEventListener("click", enviarMensagem);
