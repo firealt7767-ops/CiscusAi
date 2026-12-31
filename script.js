@@ -535,3 +535,4 @@ abrirHistorico.addEventListener("click", () => {
 // Inicialização
 mostrarLogin();
 carregarHistorico();
+gerarImagemBotao.addEventListener("click", gerarImagem);
