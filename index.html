@@ -12,11 +12,22 @@
     <header>
         <h1>CISCUS AI</h1>
         <p>O futuro começa aqui.</p>
-<p>Créditos e agradecimentos ao ChatGPT pela ajuda no desenvolvimento.</p>
+        <p>Créditos e agradecimentos ao ChatGPT pela ajuda no desenvolvimento.</p>
     </header>
 
     <main>
         <section id="chat">
+
+            <div class="controles">
+                <button id="novaConversa">+ Nova conversa</button>
+                <button id="abrirHistorico">Histórico</button>
+            </div>
+
+            <div id="historico" hidden>
+                <h3>Conversas anteriores</h3>
+                <div id="listaHistorico"></div>
+            </div>
+
             <div id="mensagens">
                 <div class="mensagem ia">
                     Olá! Eu sou a Ciscus IA. Como posso ajudar?
@@ -31,6 +42,7 @@
                 >
                 <button id="enviar">Enviar</button>
             </div>
+
         </section>
     </main>
 
