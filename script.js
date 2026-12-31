@@ -363,6 +363,7 @@ async function responder(texto) {
 }
 
 // Geração de imagens com Cloudflare
+
 async function gerarImagem() {
     const prompt = descricaoImagem.value.trim();
 
@@ -371,14 +372,22 @@ async function gerarImagem() {
         return;
     }
 
+    if (!auth.currentUser) {
+        statusImagem.textContent = "Faça login para gerar imagens.";
+        return;
+    }
+
     gerarImagemBotao.disabled = true;
     statusImagem.textContent = "Gerando sua imagem... Aguarde! 🎨";
 
     try {
+        const token = await auth.currentUser.getIdToken();
+
         const resposta = await fetch("/gerar-imagem", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
             },
             body: JSON.stringify({ prompt })
         });
@@ -411,6 +420,7 @@ async function gerarImagem() {
         gerarImagemBotao.disabled = false;
     }
 }
+
 
 // Enviar mensagem
 async function enviarMensagem() {
