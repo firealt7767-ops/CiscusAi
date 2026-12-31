@@ -1,4 +1,7 @@
-
+const descricaoImagem = document.getElementById("descricaoImagem");
+const gerarImagemBotao = document.getElementById("gerarImagem");
+const statusImagem = document.getElementById("statusImagem");
+const imagemGerada = document.getElementById("imagemGerada");
 import { auth, googleProvider, db } from "./firebase.js";
 
 import {
@@ -338,7 +341,57 @@ function renderizarHistorico() {
 }
 
 // Comunicação com a Groq
-async function responder(texto) {
+async function responder(texto)
+// Geração de imagens com Cloudflare
+async function gerarImagem() {
+    const prompt = descricaoImagem.value.trim();
+
+    if (!prompt || gerarImagemBotao.disabled) {
+        statusImagem.textContent = "Digite uma descrição para a imagem.";
+        return;
+    }
+
+    gerarImagemBotao.disabled = true;
+    statusImagem.textContent = "Gerando sua imagem... Aguarde! 🎨";
+
+    try {
+        const resposta = await fetch("/gerar-imagem", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                prompt: prompt
+            })
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            throw new Error(
+                dados.erro || "Não foi possível gerar a imagem."
+            );
+        }
+
+        if (!dados.imagem) {
+            throw new Error("A imagem não foi recebida corretamente.");
+        }
+
+        imagemGerada.src = dados.imagem;
+        imagemGerada.hidden = false;
+
+        statusImagem.textContent = "Imagem criada com sucesso! 🎉";
+
+    } catch (erro) {
+        console.error("Erro ao gerar imagem:", erro);
+
+        statusImagem.textContent =
+            erro.message || "Erro ao gerar imagem.";
+
+    } finally {
+        gerarImagemBotao.disabled = false;
+    }
+}
     const resposta = await fetch("/chat", {
         method: "POST",
         headers: {
