@@ -1,4 +1,24 @@
 
+import { auth, googleProvider, db } from "./firebase.js";
+
+import {
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    signInWithPopup,
+    signOut,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+
+import {
+    collection,
+    doc,
+    getDocs,
+    setDoc,
+    deleteDoc,
+    onSnapshot
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+// Elementos da página
 const entrada = document.getElementById("entrada");
 const enviar = document.getElementById("enviar");
 const mensagens = document.getElementById("mensagens");
@@ -8,12 +28,27 @@ const abrirHistorico = document.getElementById("abrirHistorico");
 const historico = document.getElementById("historico");
 const listaHistorico = document.getElementById("listaHistorico");
 
+const areaAutenticacao = document.getElementById("areaAutenticacao");
+const chat = document.getElementById("chat");
+
+const email = document.getElementById("email");
+const senha = document.getElementById("senha");
+const entrar = document.getElementById("entrar");
+const cadastrar = document.getElementById("cadastrar");
+const entrarGoogle = document.getElementById("entrarGoogle");
+const sair = document.getElementById("sair");
+const mensagemAuth = document.getElementById("mensagemAuth");
+
 const CHAVE_HISTORICO = "ciscus_historico";
 const MAX_CONVERSAS = 30;
 
 let conversas = [];
 let conversaAtual = null;
+let usuarioAtual = null;
+let cancelarSincronizacao = null;
+let carregandoNuvem = false;
 
+// Histórico local
 function carregarHistorico() {
     try {
         conversas = JSON.parse(
@@ -29,36 +64,163 @@ function carregarHistorico() {
 }
 
 function salvarHistorico() {
-    try {
-        conversas.sort((a, b) => b.data - a.data);
-        conversas = conversas.slice(0, MAX_CONVERSAS);
+    conversas.sort((a, b) => b.data - a.data);
+    conversas = conversas.slice(0, MAX_CONVERSAS);
 
+    try {
         localStorage.setItem(
             CHAVE_HISTORICO,
             JSON.stringify(conversas)
         );
     } catch (erro) {
-        console.error("Erro ao salvar histórico:", erro);
-        alert("Não foi possível salvar o histórico.");
+        console.error("Erro no histórico local:", erro);
+    }
+
+    if (usuarioAtual && conversaAtual && !carregandoNuvem) {
+        salvarConversaNaNuvem(conversaAtual);
+    }
+
+    renderizarHistorico();
+}
+
+// Salvar conversa no Firestore
+async function salvarConversaNaNuvem(conversa) {
+    if (!usuarioAtual || !conversa) return;
+
+    try {
+        const referencia = doc(
+            db,
+            "usuarios",
+            usuarioAtual.uid,
+            "conversas",
+            conversa.id
+        );
+
+        await setDoc(referencia, conversa);
+
+    } catch (erro) {
+        console.error("Erro ao salvar na nuvem:", erro);
+        mensagemAuth.textContent =
+            "Não foi possível sincronizar uma conversa.";
     }
 }
 
+// Carregar histórico da nuvem
+async function carregarConversasDaNuvem(usuario) {
+    carregandoNuvem = true;
+
+    try {
+        const referencia = collection(
+            db,
+            "usuarios",
+            usuario.uid,
+            "conversas"
+        );
+
+        let resultado = await getDocs(referencia);
+
+        // Importar histórico antigo se a nuvem estiver vazia
+        if (resultado.empty && conversas.length > 0) {
+            for (const conversa of conversas) {
+                await setDoc(
+                    doc(referencia, conversa.id),
+                    conversa
+                );
+            }
+
+            resultado = await getDocs(referencia);
+        }
+
+        conversas = resultado.docs.map(item => item.data());
+
+        conversas.sort((a, b) => b.data - a.data);
+
+        localStorage.setItem(
+            CHAVE_HISTORICO,
+            JSON.stringify(conversas)
+        );
+
+    } catch (erro) {
+        console.error("Erro ao carregar histórico:", erro);
+        mensagemAuth.textContent =
+            "Erro ao carregar o histórico da nuvem.";
+
+    } finally {
+        carregandoNuvem = false;
+    }
+
+    renderizarHistorico();
+}
+
+// Sincronização entre dispositivos
+function iniciarSincronizacao(usuario) {
+    if (cancelarSincronizacao) {
+        cancelarSincronizacao();
+    }
+
+    const referencia = collection(
+        db,
+        "usuarios",
+        usuario.uid,
+        "conversas"
+    );
+
+    cancelarSincronizacao = onSnapshot(
+        referencia,
+        resultado => {
+            conversas = resultado.docs.map(
+                item => item.data()
+            );
+
+            conversas.sort((a, b) => b.data - a.data);
+
+            localStorage.setItem(
+                CHAVE_HISTORICO,
+                JSON.stringify(conversas)
+            );
+
+            if (conversaAtual) {
+                const atual = conversas.find(
+                    c => c.id === conversaAtual.id
+                );
+
+                if (atual) {
+                    conversaAtual = atual;
+                    renderizarMensagens();
+                } else {
+                    conversaAtual = null;
+                }
+            }
+
+            renderizarHistorico();
+        },
+        erro => {
+            console.error("Erro na sincronização:", erro);
+        }
+    );
+}
+
+// Mensagens
 function adicionarMensagem(texto, tipo) {
-    const mensagem = document.createElement("div");
+    const mensagem = {
+        texto: texto,
+        tipo: tipo
+    };
 
-    mensagem.className = "mensagem " + tipo;
-    mensagem.textContent = texto;
+    const elemento = document.createElement("div");
+    elemento.className = "mensagem " + tipo;
+    elemento.textContent = texto;
 
-    mensagens.appendChild(mensagem);
+    mensagens.appendChild(elemento);
     mensagens.scrollTop = mensagens.scrollHeight;
 
     if (conversaAtual) {
-        conversaAtual.mensagens.push({
-            texto: texto,
-            tipo: tipo
-        });
+        conversaAtual.mensagens.push(mensagem);
 
-        if (tipo === "usuario" && conversaAtual.titulo === "Nova conversa") {
+        if (
+            tipo === "usuario" &&
+            conversaAtual.titulo === "Nova conversa"
+        ) {
             conversaAtual.titulo = texto.slice(0, 35);
         }
 
@@ -68,6 +230,22 @@ function adicionarMensagem(texto, tipo) {
     }
 }
 
+function renderizarMensagens() {
+    mensagens.innerHTML = "";
+
+    if (!conversaAtual) return;
+
+    conversaAtual.mensagens.forEach(msg => {
+        const elemento = document.createElement("div");
+        elemento.className = "mensagem " + msg.tipo;
+        elemento.textContent = msg.texto;
+        mensagens.appendChild(elemento);
+    });
+
+    mensagens.scrollTop = mensagens.scrollHeight;
+}
+
+// Conversas
 function criarConversa() {
     conversaAtual = {
         id: Date.now().toString(),
@@ -86,8 +264,6 @@ function criarConversa() {
     );
 
     salvarHistorico();
-    renderizarHistorico();
-
     historico.hidden = true;
 }
 
@@ -97,39 +273,48 @@ function abrirConversa(id) {
     if (!conversa) return;
 
     conversaAtual = conversa;
-    mensagens.innerHTML = "";
+    renderizarMensagens();
 
-    conversa.mensagens.forEach(msg => {
-        const elemento = document.createElement("div");
-        elemento.className = "mensagem " + msg.tipo;
-        elemento.textContent = msg.texto;
-        mensagens.appendChild(elemento);
-    });
-
-    mensagens.scrollTop = mensagens.scrollHeight;
     historico.hidden = true;
 }
 
-function excluirConversa(id) {
-    const confirmar = confirm(
-        "Tem certeza que deseja excluir esta conversa?"
-    );
-
-    if (!confirmar) return;
+async function excluirConversa(id) {
+    if (!confirm("Tem certeza que deseja excluir esta conversa?")) {
+        return;
+    }
 
     conversas = conversas.filter(c => c.id !== id);
+
+    try {
+        if (usuarioAtual) {
+            await deleteDoc(
+                doc(
+                    db,
+                    "usuarios",
+                    usuarioAtual.uid,
+                    "conversas",
+                    id
+                )
+            );
+        }
+    } catch (erro) {
+        console.error("Erro ao excluir na nuvem:", erro);
+        alert("Não foi possível excluir a conversa na nuvem.");
+        return;
+    }
 
     if (conversaAtual && conversaAtual.id === id) {
         conversaAtual = null;
         mensagens.innerHTML = "";
+        salvarHistorico();
         criarConversa();
         return;
     }
 
     salvarHistorico();
-    renderizarHistorico();
 }
 
+// Lista do histórico
 function renderizarHistorico() {
     listaHistorico.innerHTML = "";
 
@@ -166,6 +351,7 @@ function renderizarHistorico() {
     });
 }
 
+// Comunicação com a IA
 async function responder(texto) {
     const resposta = await fetch("/chat", {
         method: "POST",
@@ -189,7 +375,7 @@ async function responder(texto) {
 async function enviarMensagem() {
     const texto = entrada.value.trim();
 
-    if (!texto || enviar.disabled) return;
+    if (!texto || enviar.disabled || !usuarioAtual) return;
 
     adicionarMensagem(texto, "usuario");
 
@@ -214,6 +400,87 @@ async function enviarMensagem() {
     }
 }
 
+// Cadastro e login
+entrar.addEventListener("click", async () => {
+    mensagemAuth.textContent = "";
+
+    try {
+        await signInWithEmailAndPassword(
+            auth,
+            email.value.trim(),
+            senha.value
+        );
+    } catch (erro) {
+        mensagemAuth.textContent =
+            "Não foi possível entrar. Confira os dados.";
+    }
+});
+
+cadastrar.addEventListener("click", async () => {
+    mensagemAuth.textContent = "";
+
+    try {
+        await createUserWithEmailAndPassword(
+            auth,
+            email.value.trim(),
+            senha.value
+        );
+    } catch (erro) {
+        mensagemAuth.textContent =
+            "Não foi possível criar a conta. Confira os dados.";
+    }
+});
+
+// Login com Google
+entrarGoogle.addEventListener("click", async () => {
+    mensagemAuth.textContent = "";
+
+    try {
+        await signInWithPopup(auth, googleProvider);
+    } catch (erro) {
+        console.error(erro);
+        mensagemAuth.textContent =
+            "Não foi possível entrar com Google.";
+    }
+});
+
+// Sair
+sair.addEventListener("click", async () => {
+    await signOut(auth);
+});
+
+// Estado da autenticação
+onAuthStateChanged(auth, async usuario => {
+    usuarioAtual = usuario;
+
+    if (cancelarSincronizacao) {
+        cancelarSincronizacao();
+        cancelarSincronizacao = null;
+    }
+
+    if (!usuario) {
+        areaAutenticacao.hidden = false;
+        chat.hidden = true;
+        conversaAtual = null;
+        return;
+    }
+
+    areaAutenticacao.hidden = true;
+    chat.hidden = false;
+    mensagemAuth.textContent = "";
+
+    await carregarConversasDaNuvem(usuario);
+
+    if (conversas.length > 0) {
+        abrirConversa(conversas[0].id);
+    } else {
+        criarConversa();
+    }
+
+    iniciarSincronizacao(usuario);
+});
+
+// Eventos do chat
 enviar.addEventListener("click", enviarMensagem);
 
 entrada.addEventListener("keydown", event => {
@@ -229,14 +496,5 @@ abrirHistorico.addEventListener("click", () => {
     renderizarHistorico();
 });
 
-// Iniciar Ciscus IA
+// Iniciar
 carregarHistorico();
-
-if (conversas.length > 0) {
-    conversas.sort((a, b) => b.data - a.data);
-    abrirConversa(conversas[0].id);
-} else {
-    criarConversa();
-}
-
-renderizarHistorico();
