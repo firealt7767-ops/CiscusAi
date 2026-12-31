@@ -110,6 +110,26 @@ function abrirConversa(id) {
     historico.hidden = true;
 }
 
+function excluirConversa(id) {
+    const confirmar = confirm(
+        "Tem certeza que deseja excluir esta conversa?"
+    );
+
+    if (!confirmar) return;
+
+    conversas = conversas.filter(c => c.id !== id);
+
+    if (conversaAtual && conversaAtual.id === id) {
+        conversaAtual = null;
+        mensagens.innerHTML = "";
+        criarConversa();
+        return;
+    }
+
+    salvarHistorico();
+    renderizarHistorico();
+}
+
 function renderizarHistorico() {
     listaHistorico.innerHTML = "";
 
@@ -119,16 +139,30 @@ function renderizarHistorico() {
     }
 
     conversas.forEach(conversa => {
-        const botao = document.createElement("button");
+        const linha = document.createElement("div");
+        linha.className = "linhaHistorico";
 
-        botao.textContent = conversa.titulo;
-        botao.className = "itemHistorico";
+        const botaoAbrir = document.createElement("button");
+        botaoAbrir.textContent = conversa.titulo;
+        botaoAbrir.className = "itemHistorico";
 
-        botao.addEventListener("click", () => {
+        botaoAbrir.addEventListener("click", () => {
             abrirConversa(conversa.id);
         });
 
-        listaHistorico.appendChild(botao);
+        const botaoExcluir = document.createElement("button");
+        botaoExcluir.textContent = "🗑️";
+        botaoExcluir.className = "botaoExcluir";
+        botaoExcluir.title = "Excluir conversa";
+
+        botaoExcluir.addEventListener("click", () => {
+            excluirConversa(conversa.id);
+        });
+
+        linha.appendChild(botaoAbrir);
+        linha.appendChild(botaoExcluir);
+
+        listaHistorico.appendChild(linha);
     });
 }
 
