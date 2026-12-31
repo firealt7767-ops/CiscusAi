@@ -252,3 +252,48 @@ input:focus {
 [hidden] {
     display: none !important;
 }
+/* Gerador de imagens */
+
+#areaGeracaoImagem {
+    background: #0B1729;
+    border: 1px solid #287BDA;
+    border-radius: 14px;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#areaGeracaoImagem h3 {
+    color: #58A9FF;
+}
+
+#descricaoImagem {
+    width: 100%;
+    min-height: 90px;
+    resize: vertical;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #287BDA;
+    background: #080D19;
+    color: white;
+    font-family: Arial, sans-serif;
+    font-size: 15px;
+}
+
+#gerarImagem {
+    background: #087BFF;
+}
+
+#statusImagem {
+    color: #AAB8CC;
+    font-size: 14px;
+}
+
+#imagemGerada {
+    width: 100%;
+    max-height: 500px;
+    object-fit: contain;
+    border-radius: 12px;
+    border: 1px solid #287BFF;
+}
