@@ -162,12 +162,11 @@ const servidor = http.createServer((req, res) => {
     }
 
     const arquivos = {
-    "/": "index.html",
-    "/index.html": "index.html",
-    "/style.css": "style.css",
-    "/script.js": "script.js",
-    "/firebase.js": "firebase.js"
-};
+        "/": "index.html",
+        "/index.html": "index.html",
+        "/style.css": "style.css",
+        "/script.js": "script.js",
+        "/firebase.js": "firebase.js"
     };
 
     const arquivo = arquivos[req.url];
