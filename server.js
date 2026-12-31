@@ -1,5 +1,7 @@
 
 const http = require("http");
+const fs = require("fs");
+const path = require("path");
 
 const servidor = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
@@ -11,16 +13,7 @@ const servidor = http.createServer((req, res) => {
         return res.end();
     }
 
-    if (req.url === "/" && req.method === "GET") {
-        res.writeHead(200, {
-            "Content-Type": "application/json"
-        });
-        return res.end(JSON.stringify({
-            status: "Ciscus IA online!"
-        }));
-    }
-
-    if (req.url === "/chat" && req.method === "POST") {
+    if (req.method === "POST" && req.url === "/chat") {
         let corpo = "";
 
         req.on("data", parte => {
@@ -30,16 +23,6 @@ const servidor = http.createServer((req, res) => {
         req.on("end", async () => {
             try {
                 const dados = JSON.parse(corpo);
-
-                if (!dados.mensagem || typeof dados.mensagem !== "string") {
-                    res.writeHead(400, {
-                        "Content-Type": "application/json"
-                    });
-                    return res.end(JSON.stringify({
-                        erro: "Envie uma mensagem válida."
-                    }));
-                }
-
                 const apiKey = process.env.GROQ_API_KEY;
 
                 if (!apiKey) {
@@ -59,7 +42,7 @@ const servidor = http.createServer((req, res) => {
                             messages: [
                                 {
                                     role: "system",
-                                    content: "Você é a Ciscus IA, uma inteligência artificial prestativa, amigável e inteligente. Responda em português quando o usuário falar português."
+                                    content: "Você é a Ciscus IA, uma inteligência artificial prestativa e amigável. Responda no idioma do usuário."
                                 },
                                 {
                                     role: "user",
@@ -75,7 +58,7 @@ const servidor = http.createServer((req, res) => {
 
                 if (!respostaIA.ok) {
                     console.error("Erro da Groq:", resultado);
-                    throw new Error("A Groq não conseguiu gerar uma resposta.");
+                    throw new Error("Erro ao consultar a Groq.");
                 }
 
                 res.writeHead(200, {
@@ -95,10 +78,46 @@ const servidor = http.createServer((req, res) => {
                     });
 
                     res.end(JSON.stringify({
-                        erro: "Não foi possível gerar uma resposta. Tente novamente."
+                        erro: "Não foi possível gerar uma resposta."
                     }));
                 }
             }
+        });
+
+        return;
+    }
+
+    const arquivos = {
+        "/": "index.html",
+        "/index.html": "index.html",
+        "/style.css": "style.css",
+        "/script.js": "script.js"
+    };
+
+    const arquivo = arquivos[req.url];
+
+    if (req.method === "GET" && arquivo) {
+        const caminho = path.join(__dirname, arquivo);
+
+        fs.readFile(caminho, (erro, conteudo) => {
+            if (erro) {
+                res.writeHead(404);
+                return res.end("Arquivo não encontrado");
+            }
+
+            const tipos = {
+                "html": "text/html; charset=utf-8",
+                "css": "text/css; charset=utf-8",
+                "js": "application/javascript; charset=utf-8"
+            };
+
+            const extensao = path.extname(arquivo).slice(1);
+
+            res.writeHead(200, {
+                "Content-Type": tipos[extensao]
+            });
+
+            res.end(conteudo);
         });
 
         return;
