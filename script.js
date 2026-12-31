@@ -1,7 +1,4 @@
-const descricaoImagem = document.getElementById("descricaoImagem");
-const gerarImagemBotao = document.getElementById("gerarImagem");
-const statusImagem = document.getElementById("statusImagem");
-const imagemGerada = document.getElementById("imagemGerada");
+
 import { auth, googleProvider, db } from "./firebase.js";
 
 import {
@@ -41,6 +38,12 @@ const cadastrar = document.getElementById("cadastrar");
 const entrarGoogle = document.getElementById("entrarGoogle");
 const sair = document.getElementById("sair");
 const mensagemAuth = document.getElementById("mensagemAuth");
+
+// Elementos de geração de imagens
+const descricaoImagem = document.getElementById("descricaoImagem");
+const gerarImagemBotao = document.getElementById("gerarImagem");
+const statusImagem = document.getElementById("statusImagem");
+const imagemGerada = document.getElementById("imagemGerada");
 
 const CHAVE_HISTORICO = "ciscus_historico";
 const MAX_CONVERSAS = 30;
@@ -341,7 +344,24 @@ function renderizarHistorico() {
 }
 
 // Comunicação com a Groq
-async function responder(texto)
+async function responder(texto) {
+    const resposta = await fetch("/chat", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ mensagem: texto })
+    });
+
+    const dados = await resposta.json();
+
+    if (!resposta.ok) {
+        throw new Error(dados.erro || "Erro no servidor.");
+    }
+
+    return dados.resposta;
+}
+
 // Geração de imagens com Cloudflare
 async function gerarImagem() {
     const prompt = descricaoImagem.value.trim();
@@ -360,9 +380,7 @@ async function gerarImagem() {
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({
-                prompt: prompt
-            })
+            body: JSON.stringify({ prompt })
         });
 
         const dados = await resposta.json();
@@ -380,7 +398,8 @@ async function gerarImagem() {
         imagemGerada.src = dados.imagem;
         imagemGerada.hidden = false;
 
-        statusImagem.textContent = "Imagem criada com sucesso! 🎉";
+        statusImagem.textContent =
+            "Imagem criada com sucesso! 🎉";
 
     } catch (erro) {
         console.error("Erro ao gerar imagem:", erro);
@@ -392,23 +411,8 @@ async function gerarImagem() {
         gerarImagemBotao.disabled = false;
     }
 }
-    const resposta = await fetch("/chat", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ mensagem: texto })
-    });
 
-    const dados = await resposta.json();
-
-    if (!resposta.ok) {
-        throw new Error(dados.erro || "Erro no servidor.");
-    }
-
-    return dados.resposta;
-}
-
+// Enviar mensagem
 async function enviarMensagem() {
     const texto = entrada.value.trim();
 
@@ -522,7 +526,9 @@ onAuthStateChanged(auth, async usuario => {
 enviar.addEventListener("click", enviarMensagem);
 
 entrada.addEventListener("keydown", event => {
-    if (event.key === "Enter") enviarMensagem();
+    if (event.key === "Enter") {
+        enviarMensagem();
+    }
 });
 
 novaConversa.addEventListener("click", criarConversa);
@@ -532,7 +538,8 @@ abrirHistorico.addEventListener("click", () => {
     renderizarHistorico();
 });
 
+gerarImagemBotao.addEventListener("click", gerarImagem);
+
 // Inicialização
 mostrarLogin();
 carregarHistorico();
-gerarImagemBotao.addEventListener("click", gerarImagem);
