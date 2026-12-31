@@ -249,3 +249,6 @@ input:focus {
 .botaoExcluir:hover {
     background: #D32F45;
 }
+[hidden] {
+    display: none !important;
+}
