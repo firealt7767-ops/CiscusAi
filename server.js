@@ -89,10 +89,12 @@ setInterval(() => {
 
 const servidor = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
+
     res.setHeader(
         "Access-Control-Allow-Methods",
         "GET, POST, OPTIONS"
     );
+
     res.setHeader(
         "Access-Control-Allow-Headers",
         "Content-Type, Authorization"
@@ -115,7 +117,8 @@ const servidor = http.createServer((req, res) => {
 
     // CHAT COM GROQ
     if (req.method === "POST" && req.url === "/chat") {
-        const ip = req.socket.remoteAddress || "desconhecido";
+        const ip =
+            req.socket.remoteAddress || "desconhecido";
 
         if (
             !verificarLimite(
@@ -135,7 +138,9 @@ const servidor = http.createServer((req, res) => {
         req.on("data", parte => {
             corpo += parte;
 
-            if (Buffer.byteLength(corpo, "utf8") > 10000) {
+            if (
+                Buffer.byteLength(corpo, "utf8") > 10000
+            ) {
                 tamanhoExcedido = true;
 
                 responder(413, {
@@ -161,7 +166,9 @@ const servidor = http.createServer((req, res) => {
                     });
                 }
 
-                if (dados.mensagem.length > TAMANHO_MAXIMO) {
+                if (
+                    dados.mensagem.length > TAMANHO_MAXIMO
+                ) {
                     return responder(400, {
                         erro: "Sua mensagem ultrapassou o limite de 5.000 caracteres."
                     });
@@ -212,15 +219,22 @@ IDENTIDADE OFICIAL:
 
                 if (!respostaIA.ok) {
                     console.error("Erro da Groq:", resultado);
-                    throw new Error("Erro ao consultar a Groq.");
+
+                    throw new Error(
+                        "Erro ao consultar a Groq."
+                    );
                 }
 
                 responder(200, {
-                    resposta: resultado.choices[0].message.content
+                    resposta:
+                        resultado.choices[0].message.content
                 });
 
             } catch (erro) {
-                console.error("Erro no chat:", erro.message);
+                console.error(
+                    "Erro no chat:",
+                    erro.message
+                );
 
                 responder(500, {
                     erro: "Não foi possível gerar uma resposta."
@@ -242,7 +256,9 @@ IDENTIDADE OFICIAL:
         req.on("data", parte => {
             corpo += parte;
 
-            if (Buffer.byteLength(corpo, "utf8") > 5000) {
+            if (
+                Buffer.byteLength(corpo, "utf8") > 5000
+            ) {
                 tamanhoExcedido = true;
 
                 responder(413, {
@@ -257,7 +273,6 @@ IDENTIDADE OFICIAL:
             if (tamanhoExcedido || res.writableEnded) return;
 
             try {
-                // Verifica se Firebase Admin está configurado
                 if (!firebaseAdminAuth) {
                     return responder(503, {
                         erro: "Autenticação não configurada no servidor."
@@ -418,24 +433,35 @@ IDENTIDADE OFICIAL:
     }
 
     // ARQUIVOS DO SITE
-const arquivos = {
-    "/": "index.html",
-    "/index.html": "index.html",
-    "/style.css": "style.css",
-    "/script.js": "script.js",
-    "/firebase.js": "firebase.js",
-    "/manifest.json": "manifest.json",
-    "/service-worker.js": "service-worker.js",
-    "/CiscusAi-Icone.png": "CiscusAi-Icone.png"
-};
+    const arquivos = {
+        "/": "index.html",
+        "/index.html": "index.html",
+        "/style.css": "style.css",
+        "/script.js": "script.js",
+        "/firebase.js": "firebase.js",
+        "/manifest.json": "manifest.json",
+        "/service-worker.js": "service-worker.js",
+        "/CiscusAi-Icone.png": "CiscusAi-Icone.png"
+    };
 
-    const arquivo = arquivos[req.url];
+    const caminhoUrl = new URL(
+        req.url,
+        "http://localhost"
+    );
+
+    const arquivo = arquivos[caminhoUrl.pathname];
 
     if (req.method === "GET" && arquivo) {
         const caminho = path.join(__dirname, arquivo);
 
         fs.readFile(caminho, (erro, conteudo) => {
             if (erro) {
+                console.error(
+                    "Erro ao carregar arquivo:",
+                    arquivo,
+                    erro.message
+                );
+
                 res.writeHead(404);
                 return res.end("Arquivo não encontrado");
             }
@@ -443,14 +469,17 @@ const arquivos = {
             const tipos = {
                 html: "text/html; charset=utf-8",
                 css: "text/css; charset=utf-8",
-                js: "application/javascript; charset=utf-8"
+                js: "application/javascript; charset=utf-8",
+                json: "application/manifest+json",
+                png: "image/png"
             };
 
             const extensao =
                 path.extname(arquivo).slice(1);
 
             res.writeHead(200, {
-                "Content-Type": tipos[extensao]
+                "Content-Type":
+                    tipos[extensao] || "application/octet-stream"
             });
 
             res.end(conteudo);
