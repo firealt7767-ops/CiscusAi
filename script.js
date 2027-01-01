@@ -78,8 +78,6 @@ function mostrarChat() {
     chat.classList.add("animacao-entrada");
 }
 
-    areaAutenticacao.style.display = "none";
-    chat.style.display = "block";
 }
 
 // Histórico local
