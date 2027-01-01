@@ -1,0 +1,19 @@
+{
+    "name": "Ciscus IA",
+    "short_name": "Ciscus",
+    "description": "Sua inteligência artificial. O futuro começa aqui.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#080D19",
+    "theme_color": "#080D19",
+    "icons": [
+        {
+            "src": "CiscusAi-Icone.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        }
+    ]
+}
