@@ -441,7 +441,7 @@ IDENTIDADE OFICIAL:
         "/firebase.js": "firebase.js",
         "/manifest.json": "manifest.json",
         "/service-worker.js": "service-worker.js",
-        "/CiscusAi-Icone.png": "CiscusAi-Icone.png"
+        "/CiscusAi-icone.png": "CiscusAi-icone.png"
     };
 
     const caminhoUrl = new URL(
