@@ -297,3 +297,30 @@ input:focus {
     border-radius: 12px;
     border: 1px solid #287BFF;
 }
+/* Animação futurística de entrada da Ciscus IA */
+
+#chat.animacao-entrada {
+    animation: entradaCiscus 0.8s ease-out both;
+}
+
+@keyframes entradaCiscus {
+    from {
+        opacity: 0;
+        transform: translateY(22px);
+        box-shadow: 0 0 0 transparent;
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+        box-shadow: 0 10px 35px #00000033;
+    }
+}
+
+/* Respeita quem prefere movimento reduzido */
+
+@media (prefers-reduced-motion: reduce) {
+    #chat.animacao-entrada {
+        animation: none;
+    }
+}
