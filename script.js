@@ -581,6 +581,19 @@ abrirHistorico.addEventListener("click", () => {
 
 gerarImagemBotao.addEventListener("click", gerarImagem);
 
+// Registro do Service Worker
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/service-worker.js")
+            .then(registro => {
+                console.log("Service Worker registrado:", registro.scope);
+            })
+            .catch(erro => {
+                console.error("Erro ao registrar Service Worker:", erro);
+            });
+    });
+}
+
 // Inicialização
 mostrarLogin();
 carregarHistorico();
