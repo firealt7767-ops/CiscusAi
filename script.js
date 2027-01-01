@@ -68,6 +68,17 @@ function mostrarChat() {
     chat.hidden = false;
 
     areaAutenticacao.style.display = "none";
+    chat.style.display = "flex";
+
+    chat.classList.remove("animacao-entrada");
+
+    // Reinicia a animação
+    void chat.offsetWidth;
+
+    chat.classList.add("animacao-entrada");
+}
+
+    areaAutenticacao.style.display = "none";
     chat.style.display = "block";
 }
 
