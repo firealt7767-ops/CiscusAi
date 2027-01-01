@@ -300,7 +300,7 @@ input:focus {
 /* Animação futurística de entrada da Ciscus IA */
 
 #chat.animacao-entrada {
-    animation: entradaCiscus 0.8s ease-out both;
+    animation: entradaCiscus 1.3s ease-out both;
 }
 
 @keyframes entradaCiscus {
