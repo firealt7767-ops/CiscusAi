@@ -1,3 +1,4 @@
+
 {
     "name": "Ciscus IA",
     "short_name": "Ciscus",
@@ -10,7 +11,13 @@
     "theme_color": "#080D19",
     "icons": [
         {
-            "src": "CiscusAi-Icone.png",
+            "src": "CiscusAi-icone-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "CiscusAi-icone.png",
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "any"
