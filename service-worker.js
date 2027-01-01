@@ -7,7 +7,7 @@ const ARQUIVOS = [
     "/style.css",
     "/script.js",
     "/manifest.json",
-    "/CiscusAi-icone.png": "CiscusAi-icone.png"
+    "/CiscusAi-icone.png"
 ];
 
 // Instalação e cache dos arquivos
