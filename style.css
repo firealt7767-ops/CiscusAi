@@ -324,3 +324,47 @@ input:focus {
         animation: none;
     }
 }
+/* Animação de abertura do painel de imagens */
+
+#areaGeracaoImagem.animacao-abrir {
+    animation: abrirPainelImagem 0.5s ease-out both;
+}
+
+@keyframes abrirPainelImagem {
+    from {
+        opacity: 0;
+        transform: translateY(15px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Animação de fechamento do painel */
+
+#areaGeracaoImagem.animacao-fechar {
+    animation: fecharPainelImagem 0.35s ease-in both;
+}
+
+@keyframes fecharPainelImagem {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+    }
+}
+
+/* Movimento reduzido */
+
+@media (prefers-reduced-motion: reduce) {
+    #areaGeracaoImagem.animacao-abrir,
+    #areaGeracaoImagem.animacao-fechar {
+        animation-duration: 0.01ms;
+    }
+}
