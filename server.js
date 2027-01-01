@@ -418,12 +418,16 @@ IDENTIDADE OFICIAL:
     }
 
     // ARQUIVOS DO SITE
-    const arquivos = {
-        "/": "index.html",
-        "/index.html": "index.html",
-        "/style.css": "style.css",
-        "/script.js": "script.js",
-        "/firebase.js": "firebase.js"
+const arquivos = {
+    "/": "index.html",
+    "/index.html": "index.html",
+    "/style.css": "style.css",
+    "/script.js": "script.js",
+    "/firebase.js": "firebase.js",
+    "/manifest.json": "manifest.json",
+    "/service-worker.js": "service-worker.js",
+    "/CiscusAi-Icone.png": "CiscusAi-Icone.png"
+};
     };
 
     const arquivo = arquivos[req.url];
