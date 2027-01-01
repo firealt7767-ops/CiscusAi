@@ -1,1 +1,10 @@
-
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.firedeveloperstudios.ciscusai",
+    "sha256_cert_fingerprints": [
+      "17:29:46:C3:D5:86:A9:3F:DF:86:62:F9:46:22:06:06:1D:4E:57:D2:A8:D7:83:8E:52:99:85:5C:85:43:53:02"
+    ]
+  }
+}]
