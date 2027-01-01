@@ -544,6 +544,26 @@ onAuthStateChanged(auth, async usuario => {
 });
 
 // Eventos
+// Abrir painel de criação de imagens
+abrirGeracaoImagem.addEventListener("click", () => {
+    areaGeracaoImagem.hidden = false;
+    areaGeracaoImagem.classList.remove("animacao-fechar");
+    areaGeracaoImagem.classList.add("animacao-abrir");
+
+    abrirGeracaoImagem.hidden = true;
+});
+
+// Fechar painel de criação de imagens
+fecharGeracaoImagem.addEventListener("click", () => {
+    areaGeracaoImagem.classList.remove("animacao-abrir");
+    areaGeracaoImagem.classList.add("animacao-fechar");
+
+    areaGeracaoImagem.addEventListener("animationend", () => {
+        areaGeracaoImagem.hidden = true;
+        areaGeracaoImagem.classList.remove("animacao-fechar");
+        abrirGeracaoImagem.hidden = false;
+    }, { once: true });
+});
 enviar.addEventListener("click", enviarMensagem);
 
 entrada.addEventListener("keydown", event => {
