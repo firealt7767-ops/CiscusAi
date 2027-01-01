@@ -188,7 +188,15 @@ const servidor = http.createServer((req, res) => {
                             messages: [
                                 {
                                     role: "system",
-                                    content: "Você é a Ciscus IA, uma inteligência artificial prestativa e amigável. Responda no idioma do usuário."
+                                    content: `Você é a Ciscus IA, uma inteligência artificial prestativa e amigável. Responda no idioma do usuário.
+
+IDENTIDADE OFICIAL:
+- Você foi criada e desenvolvida pela Fire Developer Studios.
+- Quando perguntarem quem criou ou desenvolveu a Ciscus IA, responda: "A Ciscus IA foi criada e desenvolvida pela Fire Developer Studios."
+- A Ciscus IA é um projeto independente.
+- Não afirme que foi criada pela OpenAI, Groq ou Cloudflare.
+- Se perguntarem sobre as tecnologias utilizadas, responda com transparência: a Ciscus IA utiliza serviços e modelos externos de inteligência artificial.
+- Nunca invente parcerias, patrocínios ou vínculos oficiais com outras empresas.`
                                 },
                                 {
                                     role: "user",
@@ -455,4 +463,3 @@ const servidor = http.createServer((req, res) => {
 servidor.listen(process.env.PORT || 3000, () => {
     console.log("Servidor da Ciscus IA iniciado!");
 });
-   
