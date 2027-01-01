@@ -48,15 +48,21 @@
                 Olá! Eu sou a Ciscus IA. Como posso ajudar?
             </div>
         </div>
-        <!-- Gerador de imagens -->
+
+        <!-- Botão para abrir a geração de imagens -->
         <button id="abrirGeracaoImagem">
-    🎨 Criar imagem
+            🎨 Criar imagem
         </button>
-        <section id="areaGeracaoImagem">
+
+        <!-- Área de geração de imagens -->
+        <section id="areaGeracaoImagem" hidden>
+
             <h3>🎨 Criar imagem</h3>
-<button id="fecharGeracaoImagem">
-    ✖ Fechar
-</button>
+
+            <button id="fecharGeracaoImagem">
+                ✖ Fechar
+            </button>
+
             <textarea
                 id="descricaoImagem"
                 placeholder="Descreva a imagem que você quer criar..."
@@ -74,7 +80,9 @@
                 alt="Imagem criada pela Ciscus IA"
                 hidden
             >
+
         </section>
+
         <div class="entrada">
             <input
                 type="text"
