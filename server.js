@@ -442,7 +442,8 @@ IDENTIDADE OFICIAL:
         "/manifest.json": "manifest.json",
         "/service-worker.js": "service-worker.js",
         "/CiscusAi-icone.png": "CiscusAi-icone.png",
-        "/CiscusAi-icone-192.png": "CiscusAi-icone-192.png"
+        "/CiscusAi-icone-192.png": "CiscusAi-icone-192.png",
+        "/.well-known/assetlinks.json": ".well-known/assetlinks.json"
     };
 
     const caminhoUrl = new URL(
