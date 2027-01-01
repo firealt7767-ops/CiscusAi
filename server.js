@@ -428,7 +428,6 @@ const arquivos = {
     "/service-worker.js": "service-worker.js",
     "/CiscusAi-Icone.png": "CiscusAi-Icone.png"
 };
-    };
 
     const arquivo = arquivos[req.url];
 
