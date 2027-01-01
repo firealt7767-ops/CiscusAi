@@ -76,7 +76,6 @@ function mostrarChat() {
     void chat.offsetWidth;
 
     chat.classList.add("animacao-entrada");
-}
 
 }
 
