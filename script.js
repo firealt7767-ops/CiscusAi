@@ -41,6 +41,9 @@ const mensagemAuth = document.getElementById("mensagemAuth");
 
 // Elementos de geração de imagens
 const descricaoImagem = document.getElementById("descricaoImagem");
+const areaGeracaoImagem = document.getElementById("areaGeracaoImagem");
+const abrirGeracaoImagem = document.getElementById("abrirGeracaoImagem");
+const fecharGeracaoImagem = document.getElementById("fecharGeracaoImagem");
 const gerarImagemBotao = document.getElementById("gerarImagem");
 const statusImagem = document.getElementById("statusImagem");
 const imagemGerada = document.getElementById("imagemGerada");
